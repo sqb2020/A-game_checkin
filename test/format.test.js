@@ -153,6 +153,17 @@ test("buildGameCardData assigns stable game numbers", () => {
   assert.equal(card.games[1].stateText, "已暂停")
 })
 
+test("background pool exposes the new maintained landscape artwork", () => {
+  assert.equal(
+    buildAccountCardData([], 6).background.image,
+    "help/backgrounds/arknights-first-of-a-thousand-autumns.webp",
+  )
+  assert.equal(
+    buildAccountCardData([], 11).background.image,
+    "help/backgrounds/honkai-impact-3rd-silverwings.webp",
+  )
+})
+
 test("buildHelpCardData keeps the main page short and exposes detailed pages", () => {
   const card = buildHelpCardData([
     { id: "miyoushe", displayName: "米游社" },
