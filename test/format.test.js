@@ -53,6 +53,36 @@ test("buildRewardCardData includes local community and game icons", () => {
   assert.equal(card.groups[0].records[0].monthlyText, "7月签到 9 次")
 })
 
+test("buildRewardCardData marks maintained item icons as local", () => {
+  const card = buildRewardCardData([{
+    communityId: "skland",
+    targetName: "明日方舟 · 博士",
+    resultKind: "success",
+    rewards: [{
+      name: "半自然溶剂",
+      count: 1,
+      icon: "reward/icons/items/arknights/31043.png",
+    }],
+  }], "2026-08-12")
+  assert.equal(card.groups[0].records[0].rewards[0].localIcon, true)
+})
+
+test("buildRewardCardData repairs legacy Arknights reward icon URLs by item name", () => {
+  const card = buildRewardCardData([{
+    communityId: "skland",
+    targetName: "明日方舟 · 博士",
+    resultKind: "success",
+    rewards: [{
+      name: "半自然溶剂",
+      count: 1,
+      icon: "https://raw.githubusercontent.com/example/MATERIAL.png",
+    }],
+  }], "2026-08-12")
+  const reward = card.groups[0].records[0].rewards[0]
+  assert.equal(reward.icon, "reward/icons/items/arknights/31043.png")
+  assert.equal(reward.localIcon, true)
+})
+
 test("buildAccountCardData creates compact community account cards", () => {
   const card = buildAccountCardData([
     {

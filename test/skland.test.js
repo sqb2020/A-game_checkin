@@ -1,6 +1,12 @@
 import assert from "node:assert/strict"
+import fs from "node:fs"
+import path from "node:path"
 import test from "node:test"
+import { fileURLToPath } from "node:url"
+import { ARKNIGHTS_REWARD_ICONS } from "../lib/communities/skland/arknights-items.js"
 import { SklandAdapter } from "../lib/communities/skland/index.js"
+
+const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
 
 function response(payload) {
   return { ok: true, status: 200, json: async () => payload }
@@ -58,7 +64,7 @@ test("SklandAdapter treats repeat attendance as already done", async () => {
   assert.equal(outcome.kind, "already-done")
 })
 
-test("SklandAdapter resolves Arknights reward icons from resource types", async () => {
+test("SklandAdapter resolves Arknights reward icons from exact resource IDs", async () => {
   const replies = [
     { status: 0, data: { code: "grant" } },
     { status: 0, data: { cred: "cred", token: "sign-token", userId: "123456" } },
@@ -85,10 +91,50 @@ test("SklandAdapter resolves Arknights reward icons from resource types", async 
 
   assert.equal(outcome.kind, "success")
   assert.equal(outcome.rewards[0].name, "合成玉")
+  assert.equal(outcome.rewards[0].resourceId, "4003")
   assert.equal(
     outcome.rewards[0].icon,
-    "https://raw.githubusercontent.com/yuanyan3060/ArknightsGameResource/main/item/DIAMOND_SHD.png",
+    "reward/icons/items/arknights/4003.png",
   )
+})
+
+test("maintained Arknights reward icons all exist locally", () => {
+  for (const item of Object.values(ARKNIGHTS_REWARD_ICONS)) {
+    const file = path.join(
+      rootDir,
+      "resources",
+      "reward",
+      "icons",
+      "items",
+      "arknights",
+      item.file,
+    )
+    assert.equal(fs.existsSync(file), true, `${item.name} 缺少本地图标`)
+    assert.equal(fs.readFileSync(file).subarray(1, 4).toString(), "PNG")
+  }
+})
+
+test("SklandAdapter never guesses an icon for an unknown Arknights item", async () => {
+  const replies = [
+    { status: 0, data: { code: "grant" } },
+    { status: 0, data: { cred: "cred", token: "sign-token", userId: "123456" } },
+    {
+      code: 0,
+      data: {
+        awards: [{
+          resource: { id: "unknown", type: "MATERIAL", name: "未来材料" },
+          count: 1,
+        }],
+      },
+    },
+  ]
+  const adapter = new SklandAdapter({
+    fetchImpl: async () => response(replies.shift()),
+  })
+  const outcome = await adapter.checkIn("hg-token", {
+    metadata: { appCode: "arknights", uid: "ark-1", channelMasterId: "1" },
+  })
+  assert.equal(outcome.rewards[0].icon, undefined)
 })
 
 test("SklandAdapter recovers today's Endfield reward after repeat attendance", async () => {

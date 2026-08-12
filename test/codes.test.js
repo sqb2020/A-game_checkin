@@ -400,7 +400,7 @@ test("Kuro code extraction prefers the official list over unrelated comment code
           commentContent: [{
             content:
               "前瞻通讯兑换码【HEARTOFSWORD】、【ETERNALFLAME】、【THEANSWER】" +
-              "有效期至2026年8月9日23:59。",
+              "有效期至2099年8月9日23:59。",
           }],
         },
         {
@@ -408,7 +408,7 @@ test("Kuro code extraction prefers the official list over unrelated comment code
           commentContent: [{
             content:
               "前瞻兑换码【HEARTOFSWORD】、【ETERNALFLAME】、【THEANSWER】，" +
-              "有效期至2026年8月9日23:59。" +
+              "有效期至2099年8月9日23:59。" +
               "《逃离鸭科夫》联动涂装兑换码：F5F4D3B2A2。",
           }],
         },
@@ -419,7 +419,7 @@ test("Kuro code extraction prefers the official list over unrelated comment code
     result.map(item => item.code),
     ["HEARTOFSWORD", "ETERNALFLAME", "THEANSWER"],
   )
-  assert.ok(result.every(item => item.expiresAt === "2026-08-09T15:59:00.000Z"))
+  assert.ok(result.every(item => item.expiresAt === "2099-08-09T15:59:00.000Z"))
 })
 
 test("CodeSubscriptionService stores subscriptions and deduplicates delivery", async () => {
