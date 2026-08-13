@@ -4,9 +4,12 @@
 
 一次绑定社区账号，自动发现游戏角色；每天统一签到，并用图片卡片展示账号、签到状态和实际获得的奖励。
 
-> 当前版本：`1.1.6`
+> 当前版本：`1.1.7`
 >
 > 默认签到时间：每天 `09:00`（`Asia/Shanghai`）
+
+统一账号库、SQLite/Redis 分工、凭证权限代理和分阶段迁移计划见
+[统一账号库升级方案](docs/unified-account-vault.md)。
 
 ## 项目地址
 
@@ -298,7 +301,7 @@ export A_GAME_CHECKIN_MASTER_KEY="生成的密钥"
 所有插件卡片底部署名为：
 
 ```text
-Created By A-game_checkin 1.1.6
+Created By A-game_checkin 1.1.7
 ```
 
 部分社区的历史记录没有返回奖励详情时，卡片会明确显示“历史记录未保存道具详情”，不会伪造奖励内容。
