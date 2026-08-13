@@ -613,42 +613,50 @@ data/backups/accounts-YYYY-MM-DD.sqlite
 - README 增加架构入口。
 - 不改变运行数据。
 
-### 1.1.8：SQLite 基础设施
+### 1.1.8：兼容性验证基线
+
+- 核对当前安装的 genshin、StarRail-plugin、ZZZ-Plugin、miao-plugin 与逍遥源码。
+- 实测米游社 Web 与 App 二维码登录的当前响应结构。
+- 记录 TRSS-Yunzai 的 SQLite、Sequelize 与 Redis 运行配置。
+- 修复米游社“二维码已失效”状态归类。
+- 不保存本次诊断产生的任何凭证。
+
+### 1.1.9：SQLite 基础设施
 
 - 引入 Sequelize 与 SQLite驱动。
 - 建立迁移器、连接健康检查和独立数据库。
 - 建立 Repository 接口和 SQLite测试数据库。
 - 业务仍读取 JSON，不切换生产数据。
 
-### 1.1.9：数据迁移与切换
+### 1.2.0：数据迁移与切换
 
 - 建立完整核心表。
 - 实现 JSON 备份、导入、核对、原子切换和回滚保护。
 - SQLite 成为唯一持久层。
 - 删除业务层对 JSON 结构的直接依赖，但保留只读迁移器。
 
-### 1.2.0：统一账号与权限包
+### 1.2.1：统一账号与权限包
 
 - 凭证拆分为 basic/device/refresh/advanced。
 - 引入密文 v2、AAD、key ID和指纹。
 - 普通登录迁入 LoginService。
 - 现有签到功能使用 Broker内部能力。
 
-### 1.2.1：Redis 会话、锁与限流
+### 1.2.2：Redis 会话、锁与限流
 
 - 复用 TRSS 全局 Redis。
 - 加入命名空间、TTL、会话和安全锁。
 - Redis不可用时执行规定的降级策略。
 - 不由插件启动 Redis。
 
-### 1.2.2：现有插件普通凭证兼容桥
+### 1.2.3：现有插件普通凭证兼容桥
 
 - 检测 genshin、StarRail-plugin、ZZZ-Plugin。
 - 支持主动从 genshin 导入。
 - 支持经用户授权同步普通 Cookie 到 genshin。
 - 增加共享状态、指纹、冲突保护和撤销同步。
 
-### 1.2.3：高级凭证与 authkey
+### 1.2.4：高级凭证与 authkey
 
 - 增加单独的米游社高级登录。
 - 加密保存 advanced 权限包。
@@ -656,14 +664,14 @@ data/backups/accounts-YYYY-MM-DD.sqlite
 - 支持逍遥格式兼容，但不要求安装逍遥插件。
 - 普通签到不依赖高级权限。
 
-### 1.2.4：原生 Broker 与审计
+### 1.2.5：原生 Broker 与审计
 
 - 发布稳定进程内 Broker API。
 - 增加插件身份白名单和细粒度 scope。
 - 尽量使用代请求代替明文凭证导出。
 - 完成安全审计和授权卡片。
 
-### 1.2.5：备份、恢复和密钥轮换
+### 1.2.6：备份、恢复和密钥轮换
 
 - 自动一致性备份和保留策略。
 - 恢复检查与主人命令。
@@ -696,11 +704,72 @@ data/backups/accounts-YYYY-MM-DD.sqlite
 - JSON 迁移后停止双写。
 - 每次提交迭代版本并同时推送 GitHub、Gitee。
 
-## 20. 需要在实施时再次验证的事项
+## 20. 2026-08-13 兼容性验证基线
 
-- 米游社当时可用的官方登录流程实际返回哪些 Cookie字段。
-- genshin、StarRail-plugin、ZZZ-Plugin、逍遥插件在对应版本的数据格式。
-- TRSS-Yunzai 升级后全局 Redis和 Sequelize API是否保持兼容。
-- 新社区是否允许刷新 Token，以及设备凭证是否必须长期保存。
+### 20.1 已检查版本
 
-这些是外部接口和第三方实现的动态事实，实施相应版本时必须重新检查，不能只依赖本文档的历史结论。
+| 组件 | 本地版本或提交 | 验证结论 |
+| --- | --- | --- |
+| genshin | `a48a5711ca96` | 普通米游社账号的实际存储和读取方 |
+| StarRail-plugin | `1.0.0` / `e1ecd662b2b1` | 普通账号读取 genshin，高级 authkey 读取逍遥 |
+| ZZZ-Plugin | `2.5.0` / `d1f5b65b03fc` | 普通账号读取 genshin，高级 authkey 读取逍遥 |
+| miao-plugin | `2.3.3` / `5fc00af4fb9e` | 不独立保存完整米游社登录态 |
+| xiaoyao-cvs-plugin | `e7ab3e8b276a`（只读源码核对，未安装） | 保存高级凭证并提供扫码命令，但当前响应假设需要更新 |
+
+### 20.2 普通 Cookie 的真实格式
+
+genshin 使用 TRSS 的 Sequelize 配置和 `data/db/data.db`，账号模型为 `MysUsers`：
+
+- 主键 `ltuid`。
+- `ck` 保存 Cookie 字符串。
+- `device` 保存设备 ID。
+- `uids` 保存序列化角色映射。
+
+StarRail-plugin 和 ZZZ-Plugin 均通过 genshin 的 `getMysUser(game)` 读取普通 Cookie、米游社账号 ID和设备 ID，不需要各自再登录一次。genshin 当前接受的 V2 关键字段为：
+
+- `cookie_token_v2`。
+- `account_mid_v2` 或 `ltmid_v2`。
+- 通常同时带有 `ltoken_v2` 与 `ltuid_v2`。
+
+2026-08-13 使用米游社官方 Web 二维码完成一次不落盘实测。响应的 Cookie 字段名为：
+
+`account_id`、`account_id_v2`、`account_mid_v2`、`cookie_token_v2`、`ltmid_v2`、`ltoken_v2`、`ltuid`、`ltuid_v2`、`uni_web_token`，以及非账号业务 Cookie `aliyungf_tc`。
+
+结论：当前官方 Web 二维码足以生成 genshin 可接受的 V2 普通 Cookie；同步时必须过滤无关 Cookie，并复用同一个设备 ID。
+
+### 20.3 高级凭证的真实消费路径
+
+StarRail-plugin 的 authkey 路径动态导入逍遥 `model/user.js`，需要 `stuid + stoken + mid`。ZZZ-Plugin 同样读取逍遥按 QQ 保存的 YAML，并按米游社账号 ID匹配 `stuid`。
+
+逍遥当前源码把高级凭证保存到 `plugins/xiaoyao-cvs-plugin/data/yaml/<QQ>.yaml`，同一米游社账号可能按多个游戏 UID重复出现。兼容导出必须按照它的实际键结构生成，不能只写一条账号级记录。
+
+2026-08-13 使用米游社官方 App 二维码完成不落盘实测：
+
+- `data.user_info` 确认包含 `aid` 与 `mid`。
+- `data.tokens` 是数组，但当前元素结构为 `{ token_type, token }`，没有旧代码优先查找的 `name` 字段。
+- 逍遥当前实现的按 `name` 查找分支已经不匹配当前响应；其 `tokens[0]` 回退仍可能取得 token，但依赖数组顺序，不应成为新实现的协议保证。
+- 因诊断只记录字段名且随即销毁响应，本次没有保留或导出任何 token 值。
+
+结论：普通 Cookie 和高级响应容器均已验证。1.2.4 实施时必须根据 `token_type` 建立显式映射，并通过官方 token 换取接口做能力验证；不得直接复制按 `name` 查找或盲取 `tokens[0]` 的逻辑。
+
+### 20.4 安全发现
+
+- 逍遥扫码路径会把完整扫码响应写入 Bot 日志，可能包含高级 token 和用户信息；统一账号库不得调用这段实现。
+- A-game_checkin 必须独立实现只写入加密 Vault 的登录流程，日志仅允许状态、字段名和不可逆指纹。
+- xiaoyao-cvs-plugin 使用 GPL 许可证；A-game_checkin 为 MIT 项目，不复制其实现代码，只根据外部数据格式建立互操作层。
+- 兼容导出必须显式授权、原子写入并限制文件权限；默认优先使用 Broker 代请求。
+
+### 20.5 TRSS 运行环境
+
+- Sequelize 方言为 SQLite，数据库为 `data/db/data.db`。
+- Redis 为 `127.0.0.1:6379`、数据库 `1`，当前配置复用既有服务。
+- A-game_checkin 仍应使用独立 `data/accounts.sqlite`，只复用 Redis 客户端，不启动新的 Redis 进程。
+
+### 20.6 后续仍需动态复核
+
+- 1.2.4 实施高级凭证时，重新确认 `token_type` 语义、token 换取接口和刷新接口。
+- 每次升级 genshin、StarRail-plugin、ZZZ-Plugin 或逍遥兼容格式时运行契约测试。
+- TRSS-Yunzai 升级后重新确认 Sequelize 模型加载和全局 Redis API。
+- 新社区接入时确认 Token 刷新规则、设备绑定要求和撤销语义。
+
+以上均属于可能随官方接口或第三方插件升级而变化的事实，不能永久依赖本次快照。

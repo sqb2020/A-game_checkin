@@ -100,3 +100,20 @@ test("MiyousheAdapter exchanges a confirmed Passport QR login for credentials", 
   assert.match(confirmed.credential.cookie, /cookie_token_v2=secret-token/)
   assert.equal(requests[0].options.headers["x-rpc-app_id"], "bll8iq97cem8")
 })
+
+test("MiyousheAdapter normalizes the current invalid QR response as expired", async () => {
+  const adapter = new MiyousheAdapter({
+    fetchImpl: async () => ({
+      ok: true,
+      status: 200,
+      headers: { getSetCookie: () => [] },
+      json: async () => ({ retcode: -3501, message: "二维码已失效，请刷新后重新扫描" }),
+    }),
+  })
+
+  const result = await adapter.queryQrLogin({ deviceId: "device", ticket: "ticket" })
+  assert.deepEqual(result, {
+    status: "expired",
+    reason: "二维码已失效，请刷新后重新扫描",
+  })
+})
