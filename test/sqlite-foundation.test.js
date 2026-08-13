@@ -32,8 +32,8 @@ test("SQLite foundation initializes an independent, healthy database idempotentl
   assert.deepEqual(first, {
     ok: true,
     backend: "sqlite",
-    schemaVersion: 2,
-    migrationCount: 2,
+    schemaVersion: 3,
+    migrationCount: 3,
     integrity: "ok",
     foreignKeyErrors: 0,
   })

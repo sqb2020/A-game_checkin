@@ -1,11 +1,11 @@
 {
   "name": "a-game-checkin",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "面向 Yunzai v3 的多游戏社区统一签到插件",
   "type": "module",
   "main": "index.js",
   "scripts": {
-    "check": "node --check index.js && node --check apps/checkin.js && node --check apps/codes.js && node --check apps/scheduler.js && node --check lib/communities/skland/arknights-items.js && node --check lib/codes/games.js && node --check lib/codes/miyoushe-live.js && node --check lib/codes/kuro-official.js && node --check lib/codes/skland-official.js && node --check lib/codes/taygedo-official.js && node --check lib/codes/source-router.js && node --check lib/codes/subscription-service.js && node --check lib/persistence/repository.js && node --check lib/persistence/sqlite/database.js && node --check lib/persistence/sqlite/migrations.js && node --check lib/persistence/sqlite/account-repository.js && node --check lib/persistence/sqlite/bootstrap.js && node --check lib/persistence/sqlite/index.js",
+    "check": "node --check index.js && node --check apps/checkin.js && node --check apps/codes.js && node --check apps/scheduler.js && node --check lib/accounts/credential-broker.js && node --check lib/accounts/credential-packages.js && node --check lib/accounts/login-service.js && node --check lib/communities/skland/arknights-items.js && node --check lib/codes/games.js && node --check lib/codes/miyoushe-live.js && node --check lib/codes/kuro-official.js && node --check lib/codes/skland-official.js && node --check lib/codes/taygedo-official.js && node --check lib/codes/source-router.js && node --check lib/codes/subscription-service.js && node --check lib/persistence/repository.js && node --check lib/persistence/sqlite/database.js && node --check lib/persistence/sqlite/migrations.js && node --check lib/persistence/sqlite/account-repository.js && node --check lib/persistence/sqlite/bootstrap.js && node --check lib/persistence/sqlite/index.js",
     "test": "node --test"
   },
   "engines": {

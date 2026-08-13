@@ -660,6 +660,19 @@ data/backups/accounts-YYYY-MM-DD.sqlite
 - 普通登录迁入 LoginService。
 - 现有签到功能使用 Broker内部能力。
 
+实现状态：已完成。
+
+- `LoginService` 统一负责社区凭证规范化、在线验证和角色发现，验证成功后才进入账号事务。
+- 凭证按社区实际字段拆为 `basic`、`device`、`refresh`；`advanced` 能力和表结构已经建立，但普通登录明确不会创建它。
+- 密文 v2 使用 AES-256-GCM，并将 `account_id | community_id | kind | format_version` 作为 AAD；跨账号、跨社区或跨权限包复制密文会认证失败。
+- 每个权限包保存 `key_id`、格式版本、状态、修订号、最近验证时间和 HMAC-SHA-256 指纹。指纹密钥由主密钥通过 HKDF 做用途分离，不使用可离线猜测的普通 SHA-256。
+- 支持 `A_GAME_CHECKIN_KEY_ID` 和只读旧密钥映射 `A_GAME_CHECKIN_OLD_KEYS`；新密文只使用当前 key ID。
+- 内部 Broker 以能力解析所需权限包。`checkin.execute` 只向 A-game_checkin 自身开放；所有外部调用当前默认拒绝，等待后续授权阶段。
+- 旧 v1 聚合密文继续可读，并在下一次需要凭证时、调用社区接口之前原子拆包升级到 v2。升级不产生 `advanced` 权限。
+- 账号认证失效时只标记 `basic` 包失效，不撤销独立的高级包；刷新凭证时按实际字段更新对应包。
+
+2026-08-13 使用正式数据库一致性快照完成演练：4 个旧账号全部解密并转换为 8 个 v2 权限包，schema v3、完整性和外键检查通过，正式数据库未被修改。
+
 ### 1.2.2：Redis 会话、锁与限流
 
 - 复用 TRSS 全局 Redis。
