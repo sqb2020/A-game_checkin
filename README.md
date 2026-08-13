@@ -4,7 +4,7 @@
 
 一次绑定社区账号，自动发现游戏角色；每天统一签到，并用图片卡片展示账号、签到状态和实际获得的奖励。
 
-> 当前版本：`1.1.8`
+> 当前版本：`1.1.9`
 >
 > 默认签到时间：每天 `09:00`（`Asia/Shanghai`）
 
@@ -301,7 +301,7 @@ export A_GAME_CHECKIN_MASTER_KEY="生成的密钥"
 所有插件卡片底部署名为：
 
 ```text
-Created By A-game_checkin 1.1.8
+Created By A-game_checkin 1.1.9
 ```
 
 部分社区的历史记录没有返回奖励详情时，卡片会明确显示“历史记录未保存道具详情”，不会伪造奖励内容。
@@ -330,7 +330,11 @@ Created By A-game_checkin 1.1.8
     "baseDelayMs": 1200
   },
   "storage": {
-    "attemptRetentionDays": 90
+    "attemptRetentionDays": 90,
+    "sqlite": {
+      "path": "data/accounts.sqlite",
+      "busyTimeoutMs": 5000
+    }
   },
   "communities": {
     "miyoushe": {
@@ -376,6 +380,7 @@ Created By A-game_checkin 1.1.8
 ## 数据与安全
 
 - 登录凭证使用 AES-256-GCM 加密后保存在 `data/accounts.json`
+- `1.1.9` 会初始化独立的 `data/accounts.sqlite`、运行不可变迁移和完整性检查；当前版本尚未向其中迁移账号业务数据，`accounts.json` 仍是唯一业务数据源
 - 签到角色、订阅与按日期归档的奖励记录保存在插件 `data` 目录
 - 兑换码订阅、已发现兑换码和投递去重记录保存在 `data/accounts.json`
 - `config/config.json` 和运行数据默认被 `.gitignore` 排除
@@ -384,6 +389,8 @@ Created By A-game_checkin 1.1.8
 - 远程图片仅允许从 HTTP/HTTPS 地址加载
 
 更新、迁移或重装插件前，请同时备份运行数据和 `A_GAME_CHECKIN_MASTER_KEY`。只备份其中一项无法恢复已绑定账号。
+
+SQLite 路径和锁等待时间可通过 `storage.sqlite` 配置。SQL 日志固定关闭，防止后续业务表接入后由第三方依赖输出敏感查询参数。
 
 ## 常见问题
 

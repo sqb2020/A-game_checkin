@@ -15,7 +15,11 @@
     "baseDelayMs": 1200
   },
   "storage": {
-    "attemptRetentionDays": 90
+    "attemptRetentionDays": 90,
+    "sqlite": {
+      "path": "data/accounts.sqlite",
+      "busyTimeoutMs": 5000
+    }
   },
   "communities": {
     "miyoushe": {

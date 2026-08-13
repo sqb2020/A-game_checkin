@@ -628,6 +628,10 @@ data/backups/accounts-YYYY-MM-DD.sqlite
 - 建立 Repository 接口和 SQLite测试数据库。
 - 业务仍读取 JSON，不切换生产数据。
 
+实现状态：已完成。启动时只初始化 `schema_migrations` 与 `app_metadata`，校验迁移 checksum、外键和数据库完整性；任何账号、凭证、目标、签到或兑换码业务数据仍只由 JSON Repository 读写。
+
+依赖审计：Sequelize 6.37.8 当前间接依赖的 `uuid` 被 npm 标记为 `GHSA-w5hq-g745-h8pq`，上游暂无可用自动修复。本阶段不调用受影响的 UUID v3/v5/v6 外部 Buffer API，迁移 checksum 使用 Node `crypto`；在 1.2.0 建立生产业务表前必须重新审计依赖，内部主键继续优先使用 `crypto.randomUUID()`，不得调用该受影响路径。
+
 ### 1.2.0：数据迁移与切换
 
 - 建立完整核心表。
