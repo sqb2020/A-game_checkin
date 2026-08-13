@@ -32,8 +32,8 @@ test("SQLite foundation initializes an independent, healthy database idempotentl
   assert.deepEqual(first, {
     ok: true,
     backend: "sqlite",
-    schemaVersion: 1,
-    migrationCount: 1,
+    schemaVersion: 2,
+    migrationCount: 2,
     integrity: "ok",
     foreignKeyErrors: 0,
   })
@@ -43,7 +43,20 @@ test("SQLite foundation initializes an independent, healthy database idempotentl
     "SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name",
     { type: QueryTypes.SELECT },
   )
-  assert.deepEqual(tables.map(row => row.name), ["app_metadata", "schema_migrations"])
+  const tableNames = new Set(tables.map(row => row.name))
+  for (const expected of [
+    "app_metadata",
+    "schema_migrations",
+    "users",
+    "community_accounts",
+    "credential_bundles",
+    "checkin_targets",
+    "checkin_attempts",
+    "checkin_rewards",
+    "code_subscriptions",
+    "redemption_codes",
+    "code_deliveries",
+  ]) assert.equal(tableNames.has(expected), true, `缺少表 ${expected}`)
 })
 
 test("SQLite foundation rejects a changed checksum for an applied migration", async t => {
