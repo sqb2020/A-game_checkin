@@ -6,7 +6,6 @@ import test from "node:test"
 import {
   createKuroPhoneLoginFile,
   createKuroPhoneSession,
-  finishKuroPhoneSession,
 } from "../lib/communities/kuro/phone-login.js"
 
 test("Kuro phone login creates a local Geetest page that calls Kuro directly", async () => {
@@ -16,7 +15,7 @@ test("Kuro phone login creates a local Geetest page that calls Kuro directly", a
   )
   const directory = await fs.mkdtemp(path.join(os.tmpdir(), "kuro-login-"))
   try {
-    const filePath = await createKuroPhoneLoginFile(session.token, directory)
+    const filePath = await createKuroPhoneLoginFile(session, directory)
     const page = await fs.readFile(filePath, "utf8")
 
     assert.match(page, /static\.geetest\.com\/v4\/gt4\.js/)
@@ -26,7 +25,6 @@ test("Kuro phone login creates a local Geetest page that calls Kuro directly", a
     assert.match(page, /const deviceCode = "DEVICE-CODE"/)
     assert.doesNotMatch(page, /a-game-checkin\/kuro-login/)
   } finally {
-    finishKuroPhoneSession(session.token)
     await fs.rm(directory, { recursive: true, force: true })
   }
 })

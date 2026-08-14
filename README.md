@@ -4,7 +4,7 @@
 
 一次绑定社区账号，自动发现游戏角色；每天统一签到，并用图片卡片展示账号、签到状态和实际获得的奖励。
 
-> 当前版本：`1.2.1`
+> 当前版本：`1.2.2`
 >
 > 默认签到时间：每天 `09:00`（`Asia/Shanghai`）
 
@@ -307,7 +307,7 @@ export A_GAME_CHECKIN_MASTER_KEY="生成的密钥"
 所有插件卡片底部署名为：
 
 ```text
-Created By A-game_checkin 1.2.1
+Created By A-game_checkin 1.2.2
 ```
 
 部分社区的历史记录没有返回奖励详情时，卡片会明确显示“历史记录未保存道具详情”，不会伪造奖励内容。
@@ -394,6 +394,8 @@ Created By A-game_checkin 1.2.1
 - `config/config.json` 和运行数据默认被 `.gitignore` 排除
 - 业务日志不会记录 Cookie、Token、短信验证码或完整原始接口响应
 - 登录验证码和极验都按官方流程由用户完成，插件不提供验证码绕过
+- 二维码、短信登录会话和登录限流只使用 TRSS 已连接的全局 Redis，并带有 TTL；插件不会自行连接或启动第二个 Redis
+- 签到使用带随机持有者和 TTL 的 Redis 锁，释放时会校验持有者；Redis 不可用时登录和签到安全停止，账号查询仍可使用
 - 远程图片仅允许从 HTTP/HTTPS 地址加载
 
 更新、迁移或重装插件前，请同时备份 `data/accounts.sqlite`、`data/backups` 和 `A_GAME_CHECKIN_MASTER_KEY`。从旧版本首次升级时，也应保留原 `accounts.json`。只备份数据库而不备份主密钥，无法恢复已绑定账号。

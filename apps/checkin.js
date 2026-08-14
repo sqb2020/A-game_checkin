@@ -3,7 +3,7 @@ import fs from "node:fs/promises"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 import QRCode from "qrcode"
-import { coordinator, registry } from "../lib/runtime.js"
+import { config, coordinator, registry, transientStore } from "../lib/runtime.js"
 import {
   buildAccountCardData,
   buildGameCardData,
@@ -13,10 +13,6 @@ import {
   formatCheckinLogs,
 } from "../lib/notification/format.js"
 
-const pendingBind = new Map()
-const pendingSklandPhone = new Map()
-const pendingKuroPhone = new Map()
-const pendingTaygedoPhone = new Map()
 const pendingDelete = new Map()
 const pluginRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
 let pluginUpdating = false
@@ -36,6 +32,34 @@ function identityFromEvent(e) {
     identity: `${adapter}:${e.self_id}:${e.user_id}`,
     userId: String(e.user_id),
     botId: String(e.self_id ?? ""),
+  }
+}
+
+function loginSessionId(e) {
+  return identityFromEvent(e).identity
+}
+
+async function deleteLoginSession(channel, e) {
+  await transientStore.deleteSession(channel, loginSessionId(e)).catch(() => {})
+}
+
+async function allowLoginAttempt(e, communityId) {
+  try {
+    const policy = config.transient?.loginRateLimit ?? {}
+    const result = await transientStore.consumeRateLimit(
+      communityId,
+      loginSessionId(e),
+      {
+        limit: Number(policy.limit) || 5,
+        windowSeconds: Number(policy.windowSeconds) || 600,
+      },
+    )
+    if (result.allowed) return true
+    await e.reply(`登录操作过于频繁，请在 ${Math.max(1, result.ttlSeconds)} 秒后重试。`)
+    return false
+  } catch {
+    await e.reply("登录临时状态服务不可用，请稍后重试；账号查询和已保存数据不受影响。")
+    return false
   }
 }
 
@@ -275,6 +299,7 @@ export class GameCheckinApp extends plugin {
             ? "taygedo"
           : null
     if (!communityId) return e.reply("暂不支持该社区。")
+    if (!(await allowLoginAttempt(e, communityId))) return
     if (communityId === "miyoushe" && !/Cookie$/i.test(e.msg.trim())) {
       return this.bindMiyousheQr(e)
     }
@@ -294,7 +319,16 @@ export class GameCheckinApp extends plugin {
         "请在 120 秒内发送塔吉多绑定的 11 位手机号，发送“取消”可退出。",
       )
     }
-    pendingBind.set(String(e.user_id), communityId)
+    try {
+      await transientStore.setSession(
+        "credential",
+        loginSessionId(e),
+        { communityId },
+        120,
+      )
+    } catch {
+      return e.reply("登录临时状态服务不可用，请稍后重试。")
+    }
     this.setContext("receiveCredential", false, 120)
     return e.reply(
       `请在 120 秒内发送${registry.get(communityId).displayName}凭证。\n` +
@@ -306,10 +340,9 @@ export class GameCheckinApp extends plugin {
 
   async receiveTaygedoPhone() {
     const e = this.e
-    const userId = String(e.user_id)
     const phone = String(e.msg ?? "").trim()
     if (phone === "取消") {
-      pendingTaygedoPhone.delete(userId)
+      await deleteLoginSession("sms-taygedo", e)
       this.finish("receiveTaygedoPhone")
       return e.reply("已取消绑定。")
     }
@@ -322,12 +355,7 @@ export class GameCheckinApp extends plugin {
         deviceId: result.deviceId,
         expiresAt: Date.now() + 5 * 60 * 1000,
       }
-      pendingTaygedoPhone.set(userId, session)
-      setTimeout(() => {
-        if (pendingTaygedoPhone.get(userId)?.expiresAt === session.expiresAt) {
-          pendingTaygedoPhone.delete(userId)
-        }
-      }, 5 * 60 * 1000).unref()
+      await transientStore.setSession("sms-taygedo", loginSessionId(e), session, 300)
       this.finish("receiveTaygedoPhone")
       this.setContext("receiveTaygedoCode", false, 300)
       return e.reply(
@@ -343,16 +371,21 @@ export class GameCheckinApp extends plugin {
 
   async receiveTaygedoCode() {
     const e = this.e
-    const userId = String(e.user_id)
     const code = String(e.msg ?? "").trim()
     if (code === "取消") {
-      pendingTaygedoPhone.delete(userId)
+      await deleteLoginSession("sms-taygedo", e)
       this.finish("receiveTaygedoCode")
       return e.reply("已取消绑定。")
     }
-    const session = pendingTaygedoPhone.get(userId)
+    let session
+    try {
+      session = await transientStore.getSession("sms-taygedo", loginSessionId(e))
+    } catch {
+      this.finish("receiveTaygedoCode")
+      return e.reply("登录临时状态服务不可用，请稍后重新绑定。")
+    }
     if (!session || session.expiresAt <= Date.now()) {
-      pendingTaygedoPhone.delete(userId)
+      await deleteLoginSession("sms-taygedo", e)
       this.finish("receiveTaygedoCode")
       return e.reply("验证码会话已过期，请重新发送 #绑定签到 塔吉多。")
     }
@@ -369,7 +402,7 @@ export class GameCheckinApp extends plugin {
         "taygedo",
         credential,
       )
-      pendingTaygedoPhone.delete(userId)
+      await deleteLoginSession("sms-taygedo", e)
       this.finish("receiveTaygedoCode")
       return e.reply(
         `绑定成功：${result.account.displayName}\n` +
@@ -385,10 +418,9 @@ export class GameCheckinApp extends plugin {
 
   async receiveKuroPhone() {
     const e = this.e
-    const userId = String(e.user_id)
     const phone = String(e.msg ?? "").trim()
     if (phone === "取消") {
-      pendingKuroPhone.delete(userId)
+      await deleteLoginSession("sms-kuro", e)
       this.finish("receiveKuroPhone")
       return e.reply("已取消绑定。")
     }
@@ -396,8 +428,10 @@ export class GameCheckinApp extends plugin {
     try {
       const adapter = registry.get("kuro")
       const session = adapter.createPhoneLogin(phone)
+      const ttl = Number(config.transient?.loginSessionTtlSeconds) || 600
+      await transientStore.setSession("sms-kuro", loginSessionId(e), session, ttl)
       const filePath = await adapter.createPhoneLoginFile(
-        session.token,
+        session,
         path.join(process.cwd(), "temp", "A-game_checkin"),
       )
       try {
@@ -405,11 +439,10 @@ export class GameCheckinApp extends plugin {
       } finally {
         await fs.unlink(filePath).catch(() => {})
       }
-      pendingKuroPhone.set(userId, session.token)
       this.finish("receiveKuroPhone")
-      this.setContext("receiveKuroCode", false, 600)
+      this.setContext("receiveKuroCode", false, ttl)
       return e.reply(
-        "手机号已记录在临时内存中，不会写入文件。\n" +
+        "手机号仅保存在带过期时间的 Redis 登录会话中，不会写入长期账号库。\n" +
           "请下载刚刚收到的一次性 HTML 文件，用浏览器打开并完成滑块。\n" +
           "页面会直接请求库洛官方接口发送短信，不需要机器人公网。\n" +
           "页面提示短信已发送后，请回到私聊直接回复短信验证码。\n" +
@@ -424,32 +457,34 @@ export class GameCheckinApp extends plugin {
 
   async receiveKuroCode() {
     const e = this.e
-    const userId = String(e.user_id)
     const code = String(e.msg ?? "").trim()
     const adapter = registry.get("kuro")
-    const token = pendingKuroPhone.get(userId)
     if (code === "取消") {
-      if (token) adapter.finishPhoneLogin(token)
-      pendingKuroPhone.delete(userId)
+      await deleteLoginSession("sms-kuro", e)
       this.finish("receiveKuroCode")
       return e.reply("已取消绑定。")
     }
 
-    const session = token ? adapter.getPhoneLogin(token) : null
+    let session
+    try {
+      session = await transientStore.getSession("sms-kuro", loginSessionId(e))
+    } catch {
+      this.finish("receiveKuroCode")
+      return e.reply("登录临时状态服务不可用，请稍后重新绑定。")
+    }
     if (!session) {
-      pendingKuroPhone.delete(userId)
+      await deleteLoginSession("sms-kuro", e)
       this.finish("receiveKuroCode")
       return e.reply("验证码会话已过期，请重新发送 #绑定签到 库街区。")
     }
     try {
-      const credential = await adapter.loginPhoneSession(token, code)
+      const credential = await adapter.loginPhoneSession(session, code)
       const result = await coordinator.bindAccount(
         identityFromEvent(e),
         "kuro",
         credential,
       )
-      adapter.finishPhoneLogin(token)
-      pendingKuroPhone.delete(userId)
+      await deleteLoginSession("sms-kuro", e)
       this.finish("receiveKuroCode")
       return e.reply(
         `绑定成功：${result.account.displayName}\n` +
@@ -465,10 +500,9 @@ export class GameCheckinApp extends plugin {
 
   async receiveSklandPhone() {
     const e = this.e
-    const userId = String(e.user_id)
     const phone = String(e.msg ?? "").trim()
     if (phone === "取消") {
-      pendingSklandPhone.delete(userId)
+      await deleteLoginSession("sms-skland", e)
       this.finish("receiveSklandPhone")
       return e.reply("已取消绑定。")
     }
@@ -480,12 +514,7 @@ export class GameCheckinApp extends plugin {
         phone: result.phone,
         expiresAt: Date.now() + 5 * 60 * 1000,
       }
-      pendingSklandPhone.set(userId, session)
-      setTimeout(() => {
-        if (pendingSklandPhone.get(userId)?.expiresAt === session.expiresAt) {
-          pendingSklandPhone.delete(userId)
-        }
-      }, 5 * 60 * 1000).unref()
+      await transientStore.setSession("sms-skland", loginSessionId(e), session, 300)
       this.finish("receiveSklandPhone")
       this.setContext("receiveSklandCode", false, 300)
       return e.reply(
@@ -499,16 +528,21 @@ export class GameCheckinApp extends plugin {
 
   async receiveSklandCode() {
     const e = this.e
-    const userId = String(e.user_id)
     const code = String(e.msg ?? "").trim()
     if (code === "取消") {
-      pendingSklandPhone.delete(userId)
+      await deleteLoginSession("sms-skland", e)
       this.finish("receiveSklandCode")
       return e.reply("已取消绑定。")
     }
-    const session = pendingSklandPhone.get(userId)
+    let session
+    try {
+      session = await transientStore.getSession("sms-skland", loginSessionId(e))
+    } catch {
+      this.finish("receiveSklandCode")
+      return e.reply("登录临时状态服务不可用，请稍后重新绑定。")
+    }
     if (!session || session.expiresAt <= Date.now()) {
-      pendingSklandPhone.delete(userId)
+      await deleteLoginSession("sms-skland", e)
       this.finish("receiveSklandCode")
       return e.reply("验证码会话已过期，请重新发送 #绑定签到 森空岛。")
     }
@@ -521,7 +555,7 @@ export class GameCheckinApp extends plugin {
         "skland",
         credential,
       )
-      pendingSklandPhone.delete(userId)
+      await deleteLoginSession("sms-skland", e)
       this.finish("receiveSklandCode")
       return e.reply(
         `绑定成功：${result.account.displayName}\n` +
@@ -535,9 +569,12 @@ export class GameCheckinApp extends plugin {
 
   async bindMiyousheQr(e) {
     const adapter = registry.get("miyoushe")
+    let sessionStored = false
     try {
       await e.reply("正在生成米游社登录二维码……")
       const session = await adapter.createQrLogin()
+      await transientStore.setSession("qr", loginSessionId(e), session, 120)
+      sessionStored = true
       const image = await QRCode.toBuffer(session.url, {
         type: "png",
         width: 420,
@@ -553,7 +590,11 @@ export class GameCheckinApp extends plugin {
       let scanned = false
       for (let index = 0; index < 60; index += 1) {
         await new Promise(resolve => setTimeout(resolve, 2000))
-        const result = await adapter.queryQrLogin(session)
+        const activeSession = await transientStore.getSession("qr", loginSessionId(e))
+        if (!activeSession) {
+          return e.reply("二维码会话已过期，请重新发送 #绑定签到 米游社。")
+        }
+        const result = await adapter.queryQrLogin(activeSession)
         if (result.status === "expired") {
           return e.reply("二维码已过期，请重新发送 #绑定签到 米游社。")
         }
@@ -576,17 +617,28 @@ export class GameCheckinApp extends plugin {
       }
       return e.reply("等待扫码确认超时，请重新发送 #绑定签到 米游社。")
     } catch (error) {
-      return e.reply(`米游社扫码绑定失败：${error.message}`)
+      const message = error?.code === "REDIS_UNAVAILABLE"
+        ? "登录临时状态服务不可用，请稍后重试。"
+        : `米游社扫码绑定失败：${error.message}`
+      return e.reply(message)
+    } finally {
+      if (sessionStored) await deleteLoginSession("qr", e)
     }
   }
 
   async receiveCredential() {
     const e = this.e
-    const userId = String(e.user_id)
-    const communityId = pendingBind.get(userId)
+    let bindSession
+    try {
+      bindSession = await transientStore.getSession("credential", loginSessionId(e))
+    } catch {
+      this.finish("receiveCredential")
+      return e.reply("登录临时状态服务不可用，请稍后重新绑定。")
+    }
+    const communityId = bindSession?.communityId
     const input = String(e.msg ?? "").trim()
     if (input === "取消") {
-      pendingBind.delete(userId)
+      await deleteLoginSession("credential", e)
       this.finish("receiveCredential")
       return e.reply("已取消绑定。")
     }
@@ -601,7 +653,7 @@ export class GameCheckinApp extends plugin {
         communityId,
         input,
       )
-      pendingBind.delete(userId)
+      await deleteLoginSession("credential", e)
       this.finish("receiveCredential")
       return e.reply(
         `绑定成功：${result.account.displayName}\n` +

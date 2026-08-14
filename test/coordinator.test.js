@@ -213,6 +213,33 @@ test("CheckinCoordinator counts unique successful days per calendar month", asyn
   assert.equal(september.monthlyCheckinCount, 1)
 })
 
+test("CheckinCoordinator keeps reads available but fails check-in closed when Redis is unavailable", async t => {
+  const tempDir = await fs.mkdtemp(path.join(os.tmpdir(), "a-game-redis-down-"))
+  t.after(() => fs.rm(tempDir, { recursive: true, force: true }))
+
+  const adapter = new FakeAdapter()
+  const store = new JsonStore(path.join(tempDir, "accounts.json"))
+  const coordinator = new CheckinCoordinator({
+    registry: new CommunityRegistry([adapter]),
+    store,
+    vault: new CredentialVault(() => Buffer.alloc(32, 7).toString("base64")),
+    config: testConfig(),
+    transientStore: {
+      async acquireLock() { throw new Error("redis://user:secret@example.invalid") },
+      async releaseLock() { throw new Error("not reached") },
+    },
+  })
+  const user = { identity: "test:bot:redis-down", userId: "user", botId: "bot" }
+  await coordinator.bindAccount(user, "fake", { token: "secret" })
+
+  assert.equal((await coordinator.listAccounts(user.identity)).length, 1)
+  const result = await coordinator.runDue(new Date("2026-07-30T00:00:00.000Z"))
+  assert.equal(result[0].results[0].kind, "skipped")
+  assert.equal(result[0].results[0].reason, "临时状态服务不可用，已安全停止签到")
+  assert.doesNotMatch(JSON.stringify(result), /secret|redis:\/\//)
+  assert.equal(adapter.calls, 0)
+})
+
 test("CheckinCoordinator manually runs a game by name or ordinal", async t => {
   const tempDir = await fs.mkdtemp(path.join(os.tmpdir(), "a-game-selective-"))
   t.after(() => fs.rm(tempDir, { recursive: true, force: true }))

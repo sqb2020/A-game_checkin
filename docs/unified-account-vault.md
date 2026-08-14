@@ -680,6 +680,8 @@ data/backups/accounts-YYYY-MM-DD.sqlite
 - Redis不可用时执行规定的降级策略。
 - 不由插件启动 Redis。
 
+完成状态（2026-08-14）：已实现 `agame:<environment>` 命名空间、二维码/短信/手工凭证登录会话、登录限流，以及按目标和业务日期加锁的签到锁。锁使用随机持有者值和 TTL，并通过 Lua 比较持有者后释放。生产运行只读取 TRSS 的 `global.redis`，不创建客户端、不连接 Redis，也不启动 Redis 进程；Redis 不可用时登录和签到安全停止，SQLite 账号只读查询保持可用。
+
 ### 1.2.3：现有插件普通凭证兼容桥
 
 - 检测 genshin、StarRail-plugin、ZZZ-Plugin。
