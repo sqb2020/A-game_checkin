@@ -689,6 +689,8 @@ data/backups/accounts-YYYY-MM-DD.sqlite
 - 支持经用户授权同步普通 Cookie 到 genshin。
 - 增加共享状态、指纹、冲突保护和撤销同步。
 
+完成状态（2026-08-14）：已确认当前 StarRail-plugin `1.0.0` 和 ZZZ-Plugin `2.5.0` 均直接读取 genshin 的 `MysUser/NoteUser`，因此只建立一条 genshin 兼容桥。支持用户主动导入、在线验证后更新、显式 `credential.compat.export` 授权、手动/自动同步、Redis 同步锁、HMAC 指纹幂等和目标独立变更冲突保护。撤销授权只停止后续同步，不删除目标插件现有登录；普通桥不读取或导出高级凭证。
+
 ### 1.2.4：高级凭证与 authkey
 
 - 增加单独的米游社高级登录。

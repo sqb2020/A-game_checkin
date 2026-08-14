@@ -187,7 +187,7 @@ test("buildHelpCardData keeps the main page short and exposes detailed pages", (
   assert.equal(codes.helpTitle, "兑换码帮助")
   assert.equal(codes.groups[0].commands.length, 6)
   assert.equal(management.helpTitle, "签到管理帮助")
-  assert.equal(management.groups.length, 3)
+  assert.equal(management.groups.length, 4)
   assert.match(
     management.groups.find(group => group.name === "维护与安全").note,
     /账号编号.*游戏编号/,
@@ -201,5 +201,10 @@ test("buildHelpCardData keeps the main page short and exposes detailed pages", (
     management.groups
       .flatMap(group => group.commands)
       .some(item => item.command === "#插件更新agame"),
+  )
+  assert.ok(
+    management.groups
+      .flatMap(group => group.commands)
+      .some(item => item.command === "#登录共享状态"),
   )
 })

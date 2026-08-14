@@ -32,8 +32,8 @@ test("SQLite foundation initializes an independent, healthy database idempotentl
   assert.deepEqual(first, {
     ok: true,
     backend: "sqlite",
-    schemaVersion: 3,
-    migrationCount: 3,
+    schemaVersion: 4,
+    migrationCount: 4,
     integrity: "ok",
     foreignKeyErrors: 0,
   })
@@ -56,6 +56,8 @@ test("SQLite foundation initializes an independent, healthy database idempotentl
     "code_subscriptions",
     "redemption_codes",
     "code_deliveries",
+    "plugin_grants",
+    "plugin_sync_state",
   ]) assert.equal(tableNames.has(expected), true, `缺少表 ${expected}`)
 })
 

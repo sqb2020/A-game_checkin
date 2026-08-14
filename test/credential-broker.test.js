@@ -92,6 +92,22 @@ test("CredentialBroker denies external callers and missing advanced capability",
     () => broker.request({ requester: "A-game-checkin", account, capability: "authkey.issue" }),
     error => error.code === "CREDENTIAL_PACKAGE_MISSING",
   )
+  assert.deepEqual(
+    broker.request({
+      requester: "A-game-checkin:compat-bridge",
+      account,
+      capability: "credential.compat.export",
+    }).credential,
+    { cookie: "cookie-secret", deviceId: "device-id" },
+  )
+  assert.throws(
+    () => broker.request({
+      requester: "StarRail-plugin",
+      account,
+      capability: "credential.compat.export",
+    }),
+    CredentialCapabilityError,
+  )
 })
 
 test("community credential split keeps secrets in their minimum packages", () => {

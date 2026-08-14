@@ -4,7 +4,7 @@
 
 一次绑定社区账号，自动发现游戏角色；每天统一签到，并用图片卡片展示账号、签到状态和实际获得的奖励。
 
-> 当前版本：`1.2.2`
+> 当前版本：`1.2.3`
 >
 > 默认签到时间：每天 `09:00`（`Asia/Shanghai`）
 
@@ -307,7 +307,7 @@ export A_GAME_CHECKIN_MASTER_KEY="生成的密钥"
 所有插件卡片底部署名为：
 
 ```text
-Created By A-game_checkin 1.2.2
+Created By A-game_checkin 1.2.3
 ```
 
 部分社区的历史记录没有返回奖励详情时，卡片会明确显示“历史记录未保存道具详情”，不会伪造奖励内容。
@@ -383,6 +383,23 @@ Created By A-game_checkin 1.2.2
 
 修改配置后请重启 Yunzai。
 
+## 登录共享
+
+当前 StarRail-plugin 和 ZZZ-Plugin 都复用 genshin 的普通米游社 Cookie 库，因此 A-game_checkin 只维护一条 genshin 兼容桥，不重复写三份凭证。
+
+```text
+#登录共享状态
+#导入插件登录
+#授权 genshin 登录共享
+#同步插件登录
+#同步插件登录 确认覆盖
+#开启登录同步
+#关闭登录同步
+#撤销授权 genshin 登录共享
+```
+
+首次迁移建议先发送 `#导入插件登录`，把 genshin 已有登录在线验证后导入统一账号库。向 genshin 导出必须先显式授权；两边凭证首次出现差异时会拒绝覆盖。若明确选择统一账号库为准，可发送 `#同步插件登录 确认覆盖`，源凭证仍会先经过米游社在线验证。撤销授权只停止后续同步，不会删除 genshin 中独立建立的登录。StarRail-plugin 和 ZZZ-Plugin 会通过 genshin 自动复用普通 Cookie；此功能不包含 `stoken`、`authkey` 或其他高级权限。
+
 ## 数据与安全
 
 - 登录凭证按 `basic`、`device`、`refresh`、`advanced` 权限包拆分，使用带账号 AAD 的 AES-256-GCM v2 密文保存在独立凭证表
@@ -396,6 +413,7 @@ Created By A-game_checkin 1.2.2
 - 登录验证码和极验都按官方流程由用户完成，插件不提供验证码绕过
 - 二维码、短信登录会话和登录限流只使用 TRSS 已连接的全局 Redis，并带有 TTL；插件不会自行连接或启动第二个 Redis
 - 签到使用带随机持有者和 TTL 的 Redis 锁，释放时会校验持有者；Redis 不可用时登录和签到安全停止，账号查询仍可使用
+- 登录共享授权、自动同步状态和 HMAC 指纹保存在 SQLite；兼容状态表不保存导出的明文 Cookie
 - 远程图片仅允许从 HTTP/HTTPS 地址加载
 
 更新、迁移或重装插件前，请同时备份 `data/accounts.sqlite`、`data/backups` 和 `A_GAME_CHECKIN_MASTER_KEY`。从旧版本首次升级时，也应保留原 `accounts.json`。只备份数据库而不备份主密钥，无法恢复已绑定账号。
