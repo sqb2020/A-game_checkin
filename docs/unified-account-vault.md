@@ -691,7 +691,13 @@ data/backups/accounts-YYYY-MM-DD.sqlite
 
 完成状态（2026-08-14）：已确认当前 StarRail-plugin `1.0.0` 和 ZZZ-Plugin `2.5.0` 均直接读取 genshin 的 `MysUser/NoteUser`，因此只建立一条 genshin 兼容桥。支持用户主动导入、在线验证后更新、显式 `credential.compat.export` 授权、手动/自动同步、Redis 同步锁、HMAC 指纹幂等和目标独立变更冲突保护。撤销授权只停止后续同步，不删除目标插件现有登录；普通桥不读取或导出高级凭证。
 
-### 1.2.4：高级凭证与 authkey
+### 1.2.4：森空岛匿名设备指纹兼容
+
+- 前瞻兑换码查询通过森空岛网页官方 SDK 获取 B 型设备指纹。
+- 设备指纹在进程内缓存，并在服务端判定无效时自动重建一次。
+- 匿名 Token 刷新与搜索签名使用同一个设备指纹。
+
+### 1.3.0：高级凭证与 authkey
 
 - 增加单独的米游社高级登录。
 - 加密保存 advanced 权限包。
@@ -699,14 +705,14 @@ data/backups/accounts-YYYY-MM-DD.sqlite
 - 支持逍遥格式兼容，但不要求安装逍遥插件。
 - 普通签到不依赖高级权限。
 
-### 1.2.5：原生 Broker 与审计
+### 1.3.1：原生 Broker 与审计
 
 - 发布稳定进程内 Broker API。
 - 增加插件身份白名单和细粒度 scope。
 - 尽量使用代请求代替明文凭证导出。
 - 完成安全审计和授权卡片。
 
-### 1.2.6：备份、恢复和密钥轮换
+### 1.3.2：备份、恢复和密钥轮换
 
 - 自动一致性备份和保留策略。
 - 恢复检查与主人命令。
@@ -785,7 +791,7 @@ StarRail-plugin 的 authkey 路径动态导入逍遥 `model/user.js`，需要 `s
 - 逍遥当前实现的按 `name` 查找分支已经不匹配当前响应；其 `tokens[0]` 回退仍可能取得 token，但依赖数组顺序，不应成为新实现的协议保证。
 - 因诊断只记录字段名且随即销毁响应，本次没有保留或导出任何 token 值。
 
-结论：普通 Cookie 和高级响应容器均已验证。1.2.4 实施时必须根据 `token_type` 建立显式映射，并通过官方 token 换取接口做能力验证；不得直接复制按 `name` 查找或盲取 `tokens[0]` 的逻辑。
+结论：普通 Cookie 和高级响应容器均已验证。1.3.0 实施时必须根据 `token_type` 建立显式映射，并通过官方 token 换取接口做能力验证；不得直接复制按 `name` 查找或盲取 `tokens[0]` 的逻辑。
 
 ### 20.4 安全发现
 
@@ -802,7 +808,7 @@ StarRail-plugin 的 authkey 路径动态导入逍遥 `model/user.js`，需要 `s
 
 ### 20.6 后续仍需动态复核
 
-- 1.2.4 实施高级凭证时，重新确认 `token_type` 语义、token 换取接口和刷新接口。
+- 1.3.0 实施高级凭证时，重新确认 `token_type` 语义、token 换取接口和刷新接口。
 - 每次升级 genshin、StarRail-plugin、ZZZ-Plugin 或逍遥兼容格式时运行契约测试。
 - TRSS-Yunzai 升级后重新确认 Sequelize 模型加载和全局 Redis API。
 - 新社区接入时确认 Token 刷新规则、设备绑定要求和撤销语义。

@@ -12,6 +12,7 @@ import {
   extractTrustedSklandCodes,
   SklandOfficialCodeSource,
 } from "../lib/codes/skland-official.js"
+import { SklandDeviceIdentity } from "../lib/codes/skland-device.js"
 import {
   extractTrustedTaygedoCodes,
   TaygedoOfficialCodeSource,
@@ -189,6 +190,9 @@ test("SklandOfficialCodeSource discovers cross-validated preview codes", async (
   const requests = []
   const timestamp = Math.floor(Date.now() / 1000)
   const source = new SklandOfficialCodeSource({
+    deviceIdentity: new SklandDeviceIdentity({
+      generateImpl: async () => `B${"device".repeat(10)}`,
+    }),
     fetchImpl: async (url, options = {}) => {
       requests.push({ url: String(url), headers: options.headers })
       if (String(url).endsWith("/web/v1/auth/refresh")) {
@@ -244,6 +248,42 @@ test("SklandOfficialCodeSource discovers cross-validated preview codes", async (
     requests.filter(item => item.url.endsWith("/web/v1/auth/refresh")).length,
     1,
   )
+  assert.ok(requests.every(item => item.headers.dId.startsWith("B")))
+})
+
+test("SklandDeviceIdentity caches a valid official device fingerprint", async () => {
+  let generated = 0
+  const identity = new SklandDeviceIdentity({
+    generateImpl: async () => {
+      generated += 1
+      return `B${"cached-device".repeat(4)}`
+    },
+  })
+  assert.equal(await identity.get(), await identity.get())
+  assert.equal(generated, 1)
+  identity.invalidate()
+  await identity.get()
+  assert.equal(generated, 2)
+})
+
+test("SklandOfficialCodeSource rebuilds a rejected device fingerprint once", async () => {
+  let generated = 0
+  let refreshes = 0
+  const source = new SklandOfficialCodeSource({
+    deviceIdentity: new SklandDeviceIdentity({
+      generateImpl: async () => `B${String(++generated).padEnd(30, "d")}`,
+    }),
+    fetchImpl: async url => {
+      assert.ok(String(url).endsWith("/web/v1/auth/refresh"))
+      refreshes += 1
+      return refreshes === 1
+        ? jsonResponse({ code: 10001, message: "设备信息无效" })
+        : jsonResponse({ code: 0, data: { token: "renewed-token" } })
+    },
+  })
+  assert.equal(await source.getToken(), "renewed-token")
+  assert.equal(generated, 2)
+  assert.equal(refreshes, 2)
 })
 
 test("Skland code extraction requires independent evidence and rejects old posts", () => {
