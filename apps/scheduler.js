@@ -61,8 +61,9 @@ export class GameCheckinScheduler extends plugin {
           ...result,
           resultKind: result.kind,
         }))
+        let image
         try {
-          const image = await renderScheduledImage(
+          image = await renderScheduledImage(
             "A-game_checkin",
             "reward/index",
             buildRewardCardData(logs, date, {
@@ -72,14 +73,20 @@ export class GameCheckinScheduler extends plugin {
             }),
             { scale: 1.5, retType: "base64" },
           )
-          if (image) {
-            await notifyPrivateUser(batch.user, image)
-            continue
-          }
         } catch (error) {
           globalThis.logger?.warn?.(
             `[A-game-checkin] 自动签到卡片渲染失败，发送纯文字：${error.message}`,
           )
+        }
+        if (image) {
+          try {
+            await notifyPrivateUser(batch.user, image)
+            continue
+          } catch (error) {
+            globalThis.logger?.warn?.(
+              `[A-game-checkin] 自动签到卡片发送失败，发送纯文字：${error.message}`,
+            )
+          }
         }
         await notifyPrivateUser(
           batch.user,
@@ -103,18 +110,27 @@ export class GameCheckinScheduler extends plugin {
       }
       for (const batch of batches) {
         try {
+          let image
           try {
-            const image = await renderScheduledImage(
+            image = await renderScheduledImage(
               "A-game_checkin",
               "code/index",
               buildCodeCardData(batch),
               { scale: 1.5, retType: "base64" },
             )
-            if (image) await notifyPrivateUser(batch.user, image)
           } catch (error) {
             globalThis.logger?.warn?.(
               `[A-game-checkin] 兑换码卡片渲染失败，发送纯文字：${error.message}`,
             )
+          }
+          if (image) {
+            try {
+              await notifyPrivateUser(batch.user, image)
+            } catch (error) {
+              globalThis.logger?.warn?.(
+                `[A-game-checkin] 兑换码卡片发送失败，发送纯文字：${error.message}`,
+              )
+            }
           }
           await notifyPrivateUser(batch.user, formatCodeNotification(batch))
           await codeSubscriptions.markDelivered(
