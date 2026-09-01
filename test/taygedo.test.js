@@ -107,8 +107,10 @@ test("TaygedoAdapter logs in by phone code and discovers 幻塔 and 异环", asy
 })
 
 test("TaygedoAdapter performs game check-in and returns item details", async () => {
+  const headers = []
   const adapter = new TaygedoAdapter({
     fetchImpl: async (url, options = {}) => {
+      headers.push(new Headers(options.headers))
       const path = String(url)
       if (path.includes("/signin/state")) {
         return jsonResponse({ code: 0, data: { days: 23, todaySign: false } })
@@ -151,4 +153,53 @@ test("TaygedoAdapter performs game check-in and returns item details", async () 
     icon: "https://example.com/3.png",
   }])
   assert.equal(outcome.credentialUpdate.uid, "10086")
+  assert.ok(headers.every(item => item.get("origin") === "https://webstatic.tajiduo.com"))
+  assert.ok(headers.every(item => item.get("referer") === "https://webstatic.tajiduo.com/"))
+  assert.ok(headers.every(item => item.get("x-requested-with") === "com.pwrd.htassistant"))
+  assert.ok(headers.every(item => /^[0-9]+,[A-Za-z0-9]{8},[a-f0-9]{32}$/.test(item.get("ds"))))
+})
+
+test("TaygedoAdapter falls back to the captured legacy DS version on HTTP 402", async () => {
+  const refreshVersions = []
+  const adapter = new TaygedoAdapter({
+    fetchImpl: async (url, options = {}) => {
+      const path = String(url)
+      if (path.endsWith("/usercenter/api/refreshToken")) {
+        const version = new Headers(options.headers).get("appVersion")
+        refreshVersions.push(version)
+        if (version === "1.2.5") return new Response(null, { status: 402 })
+        return jsonResponse({
+          code: 0,
+          data: {
+            uid: "10086",
+            accessToken: "rotated-access",
+            refreshToken: "rotated-refresh",
+          },
+        })
+      }
+      if (path.includes("/signin/state")) {
+        assert.equal(new Headers(options.headers).get("authorization"), "rotated-access")
+        return jsonResponse({ code: 0, data: { days: 1, todaySign: true } })
+      }
+      if (path.includes("/sign/rewards")) {
+        return jsonResponse({ code: 0, data: { items: [{ name: "奖励", num: 1 }] } })
+      }
+      throw new Error(`unexpected request: ${url}`)
+    },
+  })
+
+  const outcome = await adapter.checkIn(
+    {
+      uid: "10086",
+      deviceId: "device-1",
+      accessToken: "old-access",
+      refreshToken: "refresh-token",
+      refreshedAt: 0,
+    },
+    { metadata: { gameId: 1289, roleId: "yh-1" } },
+  )
+
+  assert.deepEqual(refreshVersions, ["1.2.5", "1.2.2"])
+  assert.equal(outcome.kind, "already-done")
+  assert.equal(outcome.credentialUpdate.accessToken, "rotated-access")
 })

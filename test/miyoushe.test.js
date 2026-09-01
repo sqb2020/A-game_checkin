@@ -55,6 +55,31 @@ test("MiyousheAdapter normalizes already checked-in responses", async () => {
   assert.deepEqual(outcome.reward, { name: "原石", count: 20, icon: undefined })
 })
 
+test("MiyousheAdapter retries the transient month-opening -500004 response", async () => {
+  const replies = [
+    { retcode: 0, message: "OK", data: { is_sign: false, total_sign_day: 0 } },
+    { retcode: -500004, message: "", data: null },
+  ]
+  const adapter = new MiyousheAdapter({
+    fetchImpl: async () => jsonResponse(replies.shift()),
+  })
+
+  const outcome = await adapter.checkIn(
+    "ltuid=123;cookie_token=secret",
+    {
+      metadata: {
+        gameKey: "honkai3",
+        actId: "activity",
+        region: "android01",
+        uid: "10001",
+      },
+    },
+  )
+
+  assert.equal(outcome.kind, "retryable")
+  assert.match(outcome.reason, /-500004/)
+})
+
 test("MiyousheAdapter exchanges a confirmed Passport QR login for credentials", async () => {
   const requests = []
   const replies = [

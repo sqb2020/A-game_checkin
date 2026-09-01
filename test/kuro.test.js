@@ -101,6 +101,22 @@ test("KuroAdapter normalizes risk control during sign-in", async () => {
   assert.equal(outcome.kind, "risk-control")
 })
 
+test("KuroAdapter retries when the new monthly sign-in activity is not open", async () => {
+  const adapter = new KuroAdapter({
+    fetchImpl: async () => response({
+      code: 400,
+      msg: "当前没有开启中的签到活动",
+    }),
+  })
+  const outcome = await adapter.checkIn(
+    { userId: "123456", token: "token" },
+    { metadata: { gameId: 2, serverId: "pns-cn", roleId: "1" } },
+  )
+
+  assert.equal(outcome.kind, "retryable")
+  assert.match(outcome.reason, /本月签到活动尚未开放/)
+})
+
 test("KuroAdapter records every reward received today", async () => {
   const today = new Intl.DateTimeFormat("en-CA", {
     timeZone: "Asia/Shanghai",

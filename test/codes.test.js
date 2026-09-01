@@ -18,6 +18,7 @@ import {
   TaygedoOfficialCodeSource,
 } from "../lib/codes/taygedo-official.js"
 import { CodeSubscriptionService } from "../lib/codes/subscription-service.js"
+import { CodeSourceRouter } from "../lib/codes/source-router.js"
 import {
   buildCodeCardData,
   buildCodeSubscriptionCardData,
@@ -47,6 +48,57 @@ class MemoryStore {
     return result
   }
 }
+
+test("CodeSourceRouter polls sequentially and retries transient fetch failures", async () => {
+  const calls = []
+  let active = 0
+  let maxActive = 0
+  const attempts = new Map()
+  const source = {
+    supports: () => true,
+    async list(gameKey) {
+      active++
+      maxActive = Math.max(maxActive, active)
+      const attempt = (attempts.get(gameKey) ?? 0) + 1
+      attempts.set(gameKey, attempt)
+      calls.push(`${gameKey}:${attempt}`)
+      active--
+      if (gameKey === "first" && attempt === 1) {
+        throw new TypeError("fetch failed", {
+          cause: { code: "UND_ERR_CONNECT_TIMEOUT" },
+        })
+      }
+      return [{ gameKey, code: `${gameKey}-code` }]
+    },
+  }
+  const router = new CodeSourceRouter([source], {
+    sleep: async () => {},
+  })
+
+  const result = await router.listAll(["first", "second"])
+
+  assert.deepEqual(calls, ["first:1", "first:2", "second:1"])
+  assert.equal(maxActive, 1)
+  assert.deepEqual(result.errors, [])
+  assert.deepEqual(result.items.map(item => item.gameKey), ["first", "second"])
+})
+
+test("CodeSourceRouter reports the underlying network error code", async () => {
+  const source = {
+    supports: () => true,
+    async list() {
+      throw new TypeError("fetch failed", { cause: { code: "ENETUNREACH" } })
+    },
+  }
+  const router = new CodeSourceRouter([source], {
+    retryAttempts: 1,
+    sleep: async () => {},
+  })
+
+  const result = await router.listAll(["game"])
+
+  assert.match(result.errors[0].message, /fetch failed.*ENETUNREACH/)
+})
 
 test("MiyousheLiveCodeSource discovers and normalizes official CN codes", async () => {
   const calls = []
