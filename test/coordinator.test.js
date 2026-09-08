@@ -179,6 +179,35 @@ test("CheckinCoordinator binds discovered targets and keeps daily runs idempoten
   assert.equal(persisted.attempts.length, 1)
 })
 
+test("CheckinCoordinator pauses automatic work after a credential expires", async t => {
+  const tempDir = await fs.mkdtemp(path.join(os.tmpdir(), "a-game-expired-"))
+  t.after(() => fs.rm(tempDir, { recursive: true, force: true }))
+
+  const adapter = new FakeAdapter()
+  adapter.checkIn = async () => {
+    adapter.calls += 1
+    return { kind: "auth-expired", reason: "登录状态已失效" }
+  }
+  const store = new JsonStore(path.join(tempDir, "accounts.json"))
+  const coordinator = new CheckinCoordinator({
+    registry: new CommunityRegistry([adapter]),
+    store,
+    vault: new CredentialVault(() => Buffer.alloc(32, 4).toString("base64")),
+    config: testConfig(),
+  })
+  const user = { identity: "test:bot:expired", userId: "expired", botId: "bot" }
+  await coordinator.bindAccount(user, "fake", { token: "secret" })
+
+  const scheduledAt = new Date("2026-09-08T00:00:00.000Z")
+  const first = await coordinator.runDue(scheduledAt)
+  const second = await coordinator.runDue(scheduledAt)
+
+  assert.equal(first[0].results[0].kind, "auth-expired")
+  assert.deepEqual(second, [])
+  assert.equal(adapter.calls, 1)
+  assert.equal((await coordinator.listAccounts(user.identity))[0].credentialStatus, "expired")
+})
+
 test("CheckinCoordinator counts unique successful days per calendar month", async t => {
   const tempDir = await fs.mkdtemp(path.join(os.tmpdir(), "a-game-monthly-"))
   t.after(() => fs.rm(tempDir, { recursive: true, force: true }))

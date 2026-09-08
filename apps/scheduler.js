@@ -24,6 +24,37 @@ function dateInShanghai(date = new Date()) {
   }).format(date)
 }
 
+const RELOGIN_COMMANDS = {
+  miyoushe: "#绑定签到 米游社",
+  skland: "#绑定签到 森空岛",
+  kuro: "#绑定签到 库街区",
+  taygedo: "#绑定签到 塔吉多",
+}
+
+function authExpiredReminder(results) {
+  const expired = results.filter(result => result.kind === "auth-expired")
+  if (!expired.length) return ""
+  const groups = new Map()
+  for (const result of expired) {
+    const key = `${result.communityId}:${result.accountName}`
+    const group = groups.get(key) ?? {
+      communityId: result.communityId,
+      accountName: result.accountName,
+      targets: [],
+    }
+    group.targets.push(result.targetName)
+    groups.set(key, group)
+  }
+  return [
+    "⚠️ 检测到签到登录已失效，已暂停对应账号的后续自动签到。",
+    ...[...groups.values()].flatMap(group => [
+      `账号：${group.accountName}`,
+      `受影响：${[...new Set(group.targets)].join("、")}`,
+      `请私聊发送 ${RELOGIN_COMMANDS[group.communityId] ?? "#签到帮助"} 重新登录。`,
+    ]),
+  ].join("\n")
+}
+
 export class GameCheckinScheduler extends plugin {
   constructor() {
     super({
@@ -81,17 +112,21 @@ export class GameCheckinScheduler extends plugin {
         if (image) {
           try {
             await notifyPrivateUser(batch.user, image)
-            continue
           } catch (error) {
             globalThis.logger?.warn?.(
               `[A-game-checkin] 自动签到卡片发送失败，发送纯文字：${error.message}`,
             )
+            image = null
           }
         }
-        await notifyPrivateUser(
-          batch.user,
-          formatBatchResult(batch.results, "自动游戏签到结果"),
-        )
+        if (!image) {
+          await notifyPrivateUser(
+            batch.user,
+            formatBatchResult(batch.results, "自动游戏签到结果"),
+          )
+        }
+        const reminder = authExpiredReminder(batch.results)
+        if (reminder) await notifyPrivateUser(batch.user, reminder)
       } catch (error) {
         globalThis.logger?.error?.(`[A-game-checkin] 通知用户失败：${error.message}`)
       }

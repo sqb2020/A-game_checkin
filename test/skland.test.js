@@ -5,11 +5,17 @@ import test from "node:test"
 import { fileURLToPath } from "node:url"
 import { ARKNIGHTS_REWARD_ICONS } from "../lib/communities/skland/arknights-items.js"
 import { SklandAdapter } from "../lib/communities/skland/index.js"
+import { SklandServerClock } from "../lib/communities/skland/server-clock.js"
 
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
 
-function response(payload) {
-  return { ok: true, status: 200, json: async () => payload }
+function response(payload, headers) {
+  return {
+    ok: true,
+    status: 200,
+    headers: headers ? new Headers(headers) : undefined,
+    json: async () => payload,
+  }
 }
 
 test("SklandAdapter discovers Arknights and Endfield roles", async () => {
@@ -250,4 +256,52 @@ test("SklandAdapter refreshes the signing token when cred response omits it", as
 
   assert.match(requests[2].url, /\/auth\/refresh$/)
   assert.equal(requests[2].options.headers.cred, "cred")
+})
+
+test("SklandServerClock corrects local clock drift from an HTTP Date header", () => {
+  const clock = new SklandServerClock()
+  const local = Date.now()
+  const server = local + 45_000
+  assert.equal(clock.observe(new Date(server).toUTCString(), local, local), true)
+  const drift = Number(clock.timestamp()) - Math.floor(server / 1000)
+  assert.ok(drift >= -2 && drift <= 0)
+})
+
+test("SklandAdapter resynchronizes from the server and retries a clock rejection", async () => {
+  const requests = []
+  const replies = [
+    { status: 0, data: { code: "grant" } },
+    { code: 0, data: { cred: "cred", token: "sign-token", userId: "123456" } },
+    { code: 10003, message: "请勿修改设备本地时间" },
+    { code: 0, data: { awards: [] } },
+  ]
+  const adapter = new SklandAdapter({
+    fetchImpl: async (url, options) => {
+      requests.push({ url, options })
+      const payload = replies.shift()
+      const headers = payload?.message
+        ? { date: new Date(Date.now() + 45_000).toUTCString() }
+        : undefined
+      return response(payload, headers)
+    },
+  })
+  const outcome = await adapter.checkIn("hg-token", {
+    metadata: { appCode: "arknights", uid: "ark-1", channelMasterId: "1" },
+  })
+
+  assert.equal(outcome.kind, "success")
+  assert.equal(requests.length, 4)
+  const firstTimestamp = Number(requests[2].options.headers.timestamp)
+  const retryTimestamp = Number(requests[3].options.headers.timestamp)
+  assert.ok(retryTimestamp - firstTimestamp >= 40)
+})
+
+test("SklandAdapter classifies an expired account token for relogin", async () => {
+  const adapter = new SklandAdapter({
+    fetchImpl: async () => response({ status: 10000, msg: "登录状态已失效" }),
+  })
+  const outcome = await adapter.checkIn("expired-token", {
+    metadata: { appCode: "arknights", uid: "ark-1", channelMasterId: "1" },
+  })
+  assert.deepEqual(outcome, { kind: "auth-expired", reason: "登录状态已失效" })
 })
