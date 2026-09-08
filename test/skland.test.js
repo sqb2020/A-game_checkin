@@ -4,10 +4,20 @@ import path from "node:path"
 import test from "node:test"
 import { fileURLToPath } from "node:url"
 import { ARKNIGHTS_REWARD_ICONS } from "../lib/communities/skland/arknights-items.js"
-import { SklandAdapter } from "../lib/communities/skland/index.js"
+import { SklandAdapter as RealSklandAdapter } from "../lib/communities/skland/index.js"
 import { SklandServerClock } from "../lib/communities/skland/server-clock.js"
 
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
+const fakeDeviceIdentity = {
+  get: async () => `B${"test-device".repeat(4)}`,
+  invalidate() {},
+}
+
+class SklandAdapter extends RealSklandAdapter {
+  constructor(options = {}) {
+    super({ deviceIdentity: fakeDeviceIdentity, ...options })
+  }
+}
 
 function response(payload, headers) {
   return {
@@ -222,7 +232,7 @@ test("SklandAdapter logs in with a phone verification code", async () => {
   ]
   const adapter = new SklandAdapter({
     fetchImpl: async (url, options) => {
-      requests.push({ url, body: JSON.parse(options.body) })
+      requests.push({ url, body: JSON.parse(options.body), headers: options.headers })
       return response(replies.shift())
     },
   })
@@ -232,8 +242,10 @@ test("SklandAdapter logs in with a phone verification code", async () => {
 
   assert.deepEqual(requests[0].body, { phone: "18888888888", type: 2 })
   assert.match(requests[0].url, /general\/v1\/send_phone_code$/)
+  assert.ok(requests[0].headers.dId.startsWith("B"))
   assert.deepEqual(requests[1].body, { phone: "18888888888", code: "123456" })
   assert.match(requests[1].url, /user\/auth\/v2\/token_by_phone_code$/)
+  assert.ok(requests[1].headers.dId.startsWith("B"))
   assert.deepEqual(credential, { token: "hg-token" })
 })
 

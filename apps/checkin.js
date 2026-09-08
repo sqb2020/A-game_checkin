@@ -522,6 +522,9 @@ export class GameCheckinApp extends plugin {
           "验证码只用于本次登录，不会保存；发送“取消”可退出。",
       )
     } catch (error) {
+      globalThis.logger?.warn?.(
+        `[A-game-checkin] 森空岛验证码发送失败：${error.message}`,
+      )
       return e.reply(`验证码发送失败：${error.message}\n请重新输入手机号，或发送“取消”。`)
     }
   }
@@ -563,6 +566,9 @@ export class GameCheckinApp extends plugin {
           "发送 #签到游戏 可查看游戏编号。",
       )
     } catch (error) {
+      globalThis.logger?.warn?.(
+        `[A-game-checkin] 森空岛验证码登录或账号校验失败：${error.message}`,
+      )
       return e.reply(`验证码登录失败：${error.message}\n请重新输入验证码，或发送“取消”。`)
     }
   }
