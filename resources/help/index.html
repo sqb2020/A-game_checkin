@@ -2,7 +2,316 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8" />
-<link rel="stylesheet" type="text/css" href="{{_res_path}}help/index.css" />
+<style>
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { width: 1000px; }
+body {
+  background: #f6f2ea;
+  color: #173153;
+  font-family: "Noto Sans CJK SC", "Noto Sans CJK SC", "Noto Sans SC", "Source Han Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+.page {
+  position: relative;
+  width: 1000px;
+  overflow: hidden;
+  background: #f6f2ea;
+}
+.hero-stage {
+  position: relative;
+  z-index: 2;
+  width: 1000px;
+  height: 360px;
+  overflow: hidden;
+  background: linear-gradient(160deg, #eadfcd, #f6f2ea);
+}
+.hero-art {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background-size: cover;
+  background-position: center 30%;
+  background-repeat: no-repeat;
+  -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 60%, rgba(0, 0, 0, 0.72) 78%, transparent 100%);
+  mask-image: linear-gradient(180deg, #000 0%, #000 60%, rgba(0, 0, 0, 0.72) 78%, transparent 100%);
+}
+.hero-fade {
+  position: absolute;
+  left: 0; right: 0; bottom: 0;
+  height: 250px;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(180deg, rgba(246, 242, 234, 0) 0%, rgba(246, 242, 234, 0.26) 38%, rgba(246, 242, 234, 0.64) 72%, rgba(246, 242, 234, 0.88) 90%, #f6f2ea 100%);
+}
+.hero {
+  position: absolute;
+  left: 0; right: 0; bottom: 0;
+  z-index: 2;
+  padding: 0 34px 24px;
+}
+.hero-title {
+  font-size: 44px;
+  line-height: 1.12;
+  letter-spacing: 3px;
+  font-style: italic;
+  font-weight: 800;
+  color: #173153;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.88), 0 0 18px rgba(255, 255, 255, 0.72);
+}
+.hero-sub {
+  margin-top: 8px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.hero-ornament {
+  font-size: 13px;
+  line-height: 1;
+  color: #b98a45;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.8);
+}
+.plugin-name {
+  font-size: 17px;
+  line-height: 1.2;
+  font-style: italic;
+  letter-spacing: 1px;
+  font-weight: 600;
+  color: #1f7f8c;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.78);
+}
+.plugin-version {
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.58);
+  border: 1px solid rgba(255, 255, 255, 0.82);
+  color: #45657f;
+  font-family: "Noto Sans CJK SC", "Noto Sans CJK SC", "Noto Sans CJK SC", sans-serif;
+  font-size: 12.5px;
+  line-height: 1.5;
+  letter-spacing: 0.4px;
+  white-space: nowrap;
+}
+.page-body {
+  position: relative;
+  z-index: 1;
+  padding: 14px 24px 22px;
+  overflow: hidden;
+  background: #f6f2ea;
+}
+.filter-defs { position: absolute; width: 0; height: 0; overflow: hidden; pointer-events: none; }
+.page-inner { position: relative; z-index: 1; }
+
+/* Clear Liquid Glass — single-layer frosted panel with edge refraction */
+.liquid {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: 30px;
+  box-shadow:
+    0 22px 54px rgba(20, 48, 88, 0.24),
+    0 2px 10px rgba(20, 48, 88, 0.10);
+}
+.liquid__warp {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border-radius: inherit;
+  -webkit-backdrop-filter: blur(12px) saturate(160%) brightness(1.05);
+  backdrop-filter: blur(12px) saturate(160%) brightness(1.05);
+  filter: url(#liquid-glass-filter);
+  pointer-events: none;
+}
+.liquid__tint {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
+  background: linear-gradient(148deg, rgba(255, 255, 255, 0.36), rgba(255, 255, 255, 0.18) 46%, rgba(240, 250, 255, 0.30));
+  pointer-events: none;
+}
+.liquid__rim {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  border-radius: inherit;
+  pointer-events: none;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.98),
+    inset 0 -1px 0 rgba(180, 214, 245, 0.46),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.76),
+    0 0 0 1px rgba(255, 255, 255, 0.22);
+}
+.liquid__rim::before {
+  content: "";
+  position: absolute;
+  left: 6%;
+  right: 28%;
+  top: 1px;
+  height: 44%;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at 38% 0%, rgba(255, 255, 255, 0.94), rgba(255, 255, 255, 0) 68%);
+  filter: blur(8px);
+  opacity: 0.72;
+}
+.liquid__content { position: relative; z-index: 3; }
+
+/* Panels */
+.panel { margin-top: 14px; padding: 18px 22px 20px; border-radius: 28px; }
+.panel:first-child { margin-top: 0; }
+.panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding-bottom: 12px;
+  margin-bottom: 14px;
+  border-bottom: 1px solid rgba(66, 102, 144, 0.20);
+}
+.panel h2 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 24px;
+  letter-spacing: 1.6px;
+  color: #1b3859;
+  font-weight: 700;
+}
+.panel h2::before {
+  content: "✦";
+  font-size: 13px;
+  line-height: 1;
+  color: #b98a45;
+  transform: translateY(1px);
+}
+.panel-count {
+  flex: none;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.42);
+  border: 1px solid rgba(255, 255, 255, 0.62);
+  font-size: 11.5px;
+  letter-spacing: 0.5px;
+  color: #4f6c89;
+}
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 11px; }
+.item {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  min-height: 88px;
+  padding: 13px 14px;
+  border-radius: 18px;
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.42), rgba(255, 255, 255, 0.20));
+  border: 1px solid rgba(255, 255, 255, 0.62);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.62), 0 3px 10px rgba(4, 12, 32, 0.07);
+}
+.item-icon {
+  width: 40px;
+  height: 40px;
+  flex: 0 0 40px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.72);
+  box-shadow: 0 5px 12px rgba(20, 48, 88, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.55);
+}
+.item-icon svg { width: 20px; height: 20px; display: block; filter: drop-shadow(0 1px 1px rgba(20, 40, 70, 0.25)); }
+.item-icon-img { padding: 0; overflow: hidden; background: #ffffff; }
+.item-icon-img img { width: 100%; height: 100%; display: block; object-fit: cover; }
+.item-copy { min-width: 0; flex: 1; }
+.cmd-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.cmd {
+  flex: 1;
+  min-width: 0;
+  font-size: 15.6px;
+  line-height: 1.4;
+  letter-spacing: 0.2px;
+  color: #8a5c26;
+  font-weight: 700;
+  word-break: break-word;
+}
+.desc {
+  margin-top: 5px;
+  font-size: 12.4px;
+  line-height: 1.55;
+  color: #3f5c77;
+  word-break: break-word;
+}
+.tone-blue   { background: linear-gradient(145deg, #8ebdf7, #4f7fe0); }
+.tone-cyan   { background: linear-gradient(145deg, #6fd4cf, #2f8f93); }
+.tone-pink   { background: linear-gradient(145deg, #ff9fc2, #d96094); }
+.tone-violet { background: linear-gradient(145deg, #b79df2, #7f5fd0); }
+.tone-amber  { background: linear-gradient(145deg, #f6c76b, #d28f2c); color: #4a3309; }
+.tone-teal   { background: linear-gradient(145deg, #83d6bd, #3a9c84); }
+.tone-indigo { background: linear-gradient(145deg, #9fb3f4, #657bd0); }
+.tone-rose   { background: linear-gradient(145deg, #ffa99f, #df6d68); }
+.tone-green  { background: linear-gradient(145deg, #9fd9b1, #4da872); }
+.tone-orange { background: linear-gradient(145deg, #ffcd8e, #e08d4e); color: #4a3309; }
+
+/* Footer */
+.footer { margin-top: 14px; padding: 14px 20px; border-radius: 24px; }
+.footer-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.footer-copy { min-width: 0; flex: 1; }
+.footer-copy b { display: block; font-size: 14.5px; letter-spacing: 0.4px; font-weight: 600; color: #173153; }
+.footer-copy span { display: block; margin-top: 3px; font-size: 11.5px; line-height: 1.45; color: #3b5875; }
+.footer-version {
+  flex: none;
+  font-family: "Noto Sans CJK SC", "Noto Sans CJK SC", "Noto Sans CJK SC", sans-serif;
+  font-size: 20px;
+  letter-spacing: 1px;
+  color: #1f7f8c;
+}
+.copyright {
+  margin-top: 13px;
+  padding-bottom: 2px;
+  text-align: center;
+  font-size: 12px;
+  letter-spacing: 1px;
+  color: #456380;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.55);
+}
+.copyright b { font-family: "Noto Sans CJK SC", "Noto Sans CJK SC", "Noto Sans CJK SC", sans-serif; color: #1f7f8c; font-weight: normal; }
+
+/* A-game_checkin additions */
+.cmd { font-size: 15px; }
+.cmd-line { line-height: 1.4; overflow: hidden; }
+.cmd-line::after { content: ""; display: block; clear: both; }
+.cmd-line .cmd { display: inline; }
+.cmd-line .tag { float: right; margin: 1px 0 0 6px; }
+.tag {
+  flex: none;
+  margin-top: 1px;
+  padding: 1px 7px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.66);
+  border: 1px solid rgba(255, 255, 255, 0.86);
+  color: #2c5f70;
+  font-size: 10px;
+  line-height: 1.45;
+  letter-spacing: 0.3px;
+  box-shadow: 0 2px 6px rgba(20, 48, 88, 0.08);
+  white-space: nowrap;
+}
+.section-note {
+  margin-top: 12px;
+  padding: 9px 13px;
+  border-radius: 13px;
+  background: rgba(255, 255, 255, 0.34);
+  border: 1px solid rgba(255, 255, 255, 0.56);
+  color: #3d5a76;
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+
+</style>
 </head>
 <body>
 <div class="page">
@@ -26,20 +335,11 @@
     <div class="hero-art" style="background-image: url('{{_res_path}}{{background.image}}'); background-position: {{background.position}};"></div>
     <div class="hero-fade" aria-hidden="true"></div>
     <header class="hero">
-      <div class="hero-row">
-        <div class="hero-main">
-          <div class="avatar-ring"><span>签</span></div>
-          <div class="hero-copy">
-            <div class="kicker">COMMAND HANDBOOK · <b>v{{version}}</b></div>
-            <h1>{{helpTitle}}</h1>
-            <div class="hero-sub">{{helpSubtitle}}</div>
-          </div>
-        </div>
-        <div class="hero-side">
-          <div class="side-top">A-GAME CHECKIN</div>
-          <div class="side-main">每日自动签到</div>
-          <div class="side-sub">09:00 · Asia/Shanghai</div>
-        </div>
+      <h1 class="hero-title">{{helpTitle}}</h1>
+      <div class="hero-sub">
+        <span class="hero-ornament">✦</span>
+        <span class="plugin-name">A-game_checkin</span>
+        <span class="plugin-version">v{{version}}</span>
       </div>
     </header>
   </div>
@@ -53,25 +353,24 @@
       <span class="liquid__rim" aria-hidden="true"></span>
       <div class="liquid__content">
         <div class="panel-head">
-          <div>
-            <div class="panel-kicker">{{group.label}} · {{group.commands.length}} COMMANDS</div>
-            <h2>{{group.name}}</h2>
-          </div>
-          <div class="panel-hint">{{group.summary}}</div>
+          <h2>{{group.name}}</h2>
+          <div class="panel-count">{{group.commands.length}} 条指令</div>
         </div>
         <div class="grid">
           {{each group.commands item}}
-          <div class="item{{if item.tag}} has-tag{{/if}}">
-            {{if item.icon}}
-            <img class="item-icon item-icon-img" src="{{_res_path}}{{item.icon}}" alt="" />
+          <div class="item">
+            {{if item.iconSvg}}
+            <div class="item-icon tone-{{group.theme}}">{{@ item.iconSvg}}</div>
             {{else}}
-            <div class="item-icon tone-{{group.theme}}">{{item.mark || '#'}}</div>
+            <div class="item-icon item-icon-img"><img src="{{_res_path}}{{item.icon}}" alt="" /></div>
             {{/if}}
             <div class="item-copy">
-              <div class="cmd">{{item.command}}</div>
+              <div class="cmd-line">
+                {{if item.tag}}<span class="tag">{{item.tag}}</span>{{/if}}
+                <span class="cmd">{{item.command}}</span>
+              </div>
               <div class="desc">{{item.description}}</div>
             </div>
-            {{if item.tag}}<span class="tag">{{item.tag}}</span>{{/if}}
           </div>
           {{/each}}
         </div>
@@ -86,8 +385,7 @@
       <span class="liquid__warp" aria-hidden="true"></span>
       <span class="liquid__tint" aria-hidden="true"></span>
       <span class="liquid__rim" aria-hidden="true"></span>
-      <div class="liquid__content footer" style="margin:0;padding:0;box-shadow:none;border-radius:0;background:none;overflow:visible;width:100%;">
-        <div class="shield">✓</div>
+      <div class="liquid__content footer-inner">
         <div class="footer-copy">
           <b>凭证仅加密保存在本机</b>
           <span>验证码或社区风控需前往对应社区完成处理 · 查看其他分页：#签到帮助 绑定 / 兑换码 / 管理</span>
