@@ -265,7 +265,7 @@ export class GameCheckinApp extends plugin {
         "A-game_checkin",
         "help/index",
         card,
-        { scale: 1.5 },
+        { scale: 1 },
       )
     } catch (error) {
       globalThis.logger?.warn?.(

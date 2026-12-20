@@ -1,74 +1,103 @@
-{{extend defaultLayout}}
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<link rel="stylesheet" type="text/css" href="{{_res_path}}help/index.css" />
+</head>
+<body>
+<div class="page">
+  <svg class="filter-defs" aria-hidden="true" focusable="false">
+    <defs>
+      <filter id="liquid-glass-filter" x="-12%" y="-12%" width="124%" height="124%" color-interpolation-filters="sRGB">
+        <feImage href="{{lensMap}}" x="0" y="0" width="100%" height="100%" preserveAspectRatio="xMidYMid slice" result="DISPLACEMENT_MAP" />
+        <feDisplacementMap in="SourceGraphic" in2="DISPLACEMENT_MAP" scale="-58" xChannelSelector="R" yChannelSelector="B" result="R_DISP" />
+        <feColorMatrix in="R_DISP" type="matrix" values="1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0" result="R_CH" />
+        <feDisplacementMap in="SourceGraphic" in2="DISPLACEMENT_MAP" scale="-61" xChannelSelector="R" yChannelSelector="B" result="G_DISP" />
+        <feColorMatrix in="G_DISP" type="matrix" values="0 0 0 0 0  0 1 0 0 0  0 0 0 0 0  0 0 0 1 0" result="G_CH" />
+        <feDisplacementMap in="SourceGraphic" in2="DISPLACEMENT_MAP" scale="-64" xChannelSelector="R" yChannelSelector="B" result="B_DISP" />
+        <feColorMatrix in="B_DISP" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 1 0 0  0 0 0 1 0" result="B_CH" />
+        <feBlend in="G_CH" in2="B_CH" mode="screen" result="GB_CH" />
+        <feBlend in="R_CH" in2="GB_CH" mode="screen" result="RGB_CH" />
+      </filter>
+    </defs>
+  </svg>
 
-{{block 'css'}}
-<link rel="stylesheet" type="text/css" href="{{_res_path}}/common/visual.css"/>
-<link rel="stylesheet" type="text/css" href="{{_res_path}}/help/index.css"/>
-{{/block}}
-
-{{block 'main'}}
-<header class="visual-hero">
-  <div class="visual-art" style="background-image: url('{{_res_path}}/{{background.image}}'); background-position: {{background.position}};"></div>
-  <div class="visual-shade"></div>
-  <div class="visual-content">
-    <div class="visual-copy">
-      <div class="visual-kicker">COMMAND HANDBOOK</div>
-      <h1 class="visual-title">{{helpTitle}}</h1>
-      <div class="visual-subtitle">{{helpSubtitle}}</div>
-    </div>
-    <div class="visual-badge">
-      <span>每日自动签到</span>
-      <strong>09:00</strong>
-      <small>Asia / Shanghai</small>
-    </div>
-  </div>
-</header>
-
-<main class="help-grid">
-  {{each groups group}}
-  <section class="help-section {{group.theme}} {{if group.note}}has-note{{/if}}">
-    <header class="section-head">
-      <div class="section-title">
-        <span>{{group.label}} · {{group.commands.length}} COMMANDS</span>
-        <h2>{{group.name}}</h2>
-      </div>
-      <p>{{group.summary}}</p>
-    </header>
-
-    <div class="command-list">
-      {{each group.commands item}}
-      <div class="command-row">
-        {{if item.icon}}
-        <img class="command-icon" src="{{_res_path}}/{{item.icon}}" alt=""/>
-        {{else}}
-        <i>{{item.mark || '#'}}</i>
-        {{/if}}
-        <div class="command-copy">
-          <strong>{{item.command}}</strong>
-          <span>{{item.description}}</span>
+  <div class="hero-stage">
+    <div class="hero-art" style="background-image: url('{{_res_path}}{{background.image}}'); background-position: {{background.position}};"></div>
+    <div class="hero-fade" aria-hidden="true"></div>
+    <header class="hero">
+      <div class="hero-row">
+        <div class="hero-main">
+          <div class="avatar-ring"><span>签</span></div>
+          <div class="hero-copy">
+            <div class="kicker">COMMAND HANDBOOK · <b>v{{version}}</b></div>
+            <h1>{{helpTitle}}</h1>
+            <div class="hero-sub">{{helpSubtitle}}</div>
+          </div>
         </div>
-        {{if item.tag}}
-        <em>{{item.tag}}</em>
+        <div class="hero-side">
+          <div class="side-top">A-GAME CHECKIN</div>
+          <div class="side-main">每日自动签到</div>
+          <div class="side-sub">09:00 · Asia/Shanghai</div>
+        </div>
+      </div>
+    </header>
+  </div>
+  <div class="page-body">
+  <div class="page-inner">
+
+    {{each groups group}}
+    <section class="liquid panel">
+      <span class="liquid__warp" aria-hidden="true"></span>
+      <span class="liquid__tint" aria-hidden="true"></span>
+      <span class="liquid__rim" aria-hidden="true"></span>
+      <div class="liquid__content">
+        <div class="panel-head">
+          <div>
+            <div class="panel-kicker">{{group.label}} · {{group.commands.length}} COMMANDS</div>
+            <h2>{{group.name}}</h2>
+          </div>
+          <div class="panel-hint">{{group.summary}}</div>
+        </div>
+        <div class="grid">
+          {{each group.commands item}}
+          <div class="item{{if item.tag}} has-tag{{/if}}">
+            {{if item.icon}}
+            <img class="item-icon item-icon-img" src="{{_res_path}}{{item.icon}}" alt="" />
+            {{else}}
+            <div class="item-icon tone-{{group.theme}}">{{item.mark || '#'}}</div>
+            {{/if}}
+            <div class="item-copy">
+              <div class="cmd">{{item.command}}</div>
+              <div class="desc">{{item.description}}</div>
+            </div>
+            {{if item.tag}}<span class="tag">{{item.tag}}</span>{{/if}}
+          </div>
+          {{/each}}
+        </div>
+        {{if group.note}}
+        <div class="section-note">{{group.note}}</div>
         {{/if}}
       </div>
-      {{/each}}
-    </div>
+    </section>
+    {{/each}}
 
-    {{if group.note}}
-    <div class="section-note">{{group.note}}</div>
-    {{/if}}
-  </section>
-  {{/each}}
-</main>
-
-<div class="privacy-tip">
-  <span class="shield">✓</span>
-  <div>
-    <strong>凭证仅加密保存在本机</strong>
-    <span>验证码或社区风控需前往对应社区完成处理</span>
+    <footer class="liquid footer">
+      <span class="liquid__warp" aria-hidden="true"></span>
+      <span class="liquid__tint" aria-hidden="true"></span>
+      <span class="liquid__rim" aria-hidden="true"></span>
+      <div class="liquid__content footer" style="margin:0;padding:0;box-shadow:none;border-radius:0;background:none;overflow:visible;width:100%;">
+        <div class="shield">✓</div>
+        <div class="footer-copy">
+          <b>凭证仅加密保存在本机</b>
+          <span>验证码或社区风控需前往对应社区完成处理 · 查看其他分页：#签到帮助 绑定 / 兑换码 / 管理</span>
+        </div>
+        <div class="footer-version">v{{version}}</div>
+      </div>
+    </footer>
+    <div class="copyright">Created By A-game_checkin <b>{{version}}</b> · YUNZAI PLUGIN</div>
+  </div>
   </div>
 </div>
-
-<div class="copyright">
-  Created By A-game_checkin<span class="version">1.2.6</span>
-</div>
-{{/block}}
+</body>
+</html>
